@@ -1,37 +1,31 @@
-﻿# Irlen Overlay WinAPI
+flowchart TD
+  appStart[AppStart] --> loadConfig[LoadConfig config.ini]
+  loadConfig --> createOverlay[CreateOverlayWindow topmost layered]
+  createOverlay --> registerHotkeys[RegisterHotKey global]
+  registerHotkeys --> initState[InitMode manual_or_auto]
+  initState --> applyInitialMask[ApplyOverlayMask with crop]
+  applyInitialMask --> eventLoop[MessageLoop]
 
-Utilitario nativo para Windows que escurece toda a tela e deixa apenas um recorte visivel.
+  eventLoop -->|WM_HOTKEY ToggleOverlay| toggleOverlay[Show_or_Hide overlay]
+  eventLoop -->|WM_HOTKEY SwitchMode| switchMode[Manual_or_Auto]
+  eventLoop -->|WM_HOTKEY AdjustCrop| adjustCrop[Move_or_Resize manual crop]
+  eventLoop -->|WM_TIMER 50ms| autoTrack[Try track active window]
 
-## Recursos
-- Overlay preto full-screen com recorte transparente.
-- Modo manual (retangulo fixo com ajuste por atalho).
-- Modo automatico (segue janela ativa desmaximizada).
-- Configuracao por `config.ini`.
+  switchMode --> updateCrop[UpdateCropForMode]
+  adjustCrop --> updateCrop
+  autoTrack --> updateCrop
 
-## Atalhos padrao
-- `Ctrl + Alt + O`: ligar/desligar overlay.
-- `Ctrl + Alt + M`: alternar entre `manual` e `auto`.
-- Manual (com overlay ligado):
-  - `Ctrl + Alt + Shift + seta`: move recorte.
-  - `Ctrl + Alt + Shift + I/K`: aumenta/diminui altura.
-  - `Ctrl + Alt + Shift + L/J`: aumenta/diminui largura.
+  updateCrop -->|manual| clampManual[ClampCropToScreen]
+  updateCrop -->|auto| findWindow[FindTrackWindow ignore overlay]
 
-## Build (CMake + Visual Studio)
-```powershell
-cd c:\irlen-overlay-winapi
-cmake -S . -B build
-cmake --build build --config Release
-```
+  findWindow --> validWindow{Window valid and normal}
+  validWindow -->|yes| readRect[GetWindowRect]
+  validWindow -->|no| keepPrevious[Keep previous crop]
 
-Executavel gerado em `build/Release/irlen_overlay.exe`.
+  readRect --> clampAuto[ClampCropToScreen]
+  clampManual --> applyMask[ApplyOverlayMask]
+  clampAuto --> applyMask
+  keepPrevious --> applyMask
 
-## Uso
-1. Copie/ajuste `config.ini` ao lado do executavel (ou rode no diretorio do projeto).
-2. Execute `irlen_overlay.exe`.
-3. Use os atalhos para ligar, alternar modo e ajustar recorte.
-
-## Checklist de validacao
-- Alternancia manual/auto sem roubar foco da janela ativa.
-- Seguimento estavel de janela desmaximizada no modo automatico.
-- Ajustes de recorte em tempo real no modo manual.
-- Baixo uso de CPU em idle e em auto.
+  toggleOverlay --> eventLoop
+  applyMask --> eventLoop
